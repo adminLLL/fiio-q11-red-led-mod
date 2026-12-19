@@ -1,0 +1,6 @@
+# local / auth / caches
+.gh_tmp/
+original/
+__pycache__/
+*.pyc
+*.log
