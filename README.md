@@ -37,7 +37,32 @@
 |---|---|---|---|
 | `firmware/Q11_V0.13_LO_RED.bin` | **推荐**：固定红色，53% 亮度（与其他颜色同档） | `c32fe538c13df49c508c81a9c7b07fbb29ee6af105e9c4541d50715c2ae47f03` | `0x001A688A` / `0xD7B5` |
 | `firmware/Q11_V0.13_LO_RED_MAX.bin` | 固定红色，100% 满亮（试验档，约两倍亮度） | `6a9a3e186c08f227d25551780a283870a3e94d43e4e42b7283395a54e15f72ac` | `0x001A6860` / `0x51BA` |
-| 官方 V0.13 原版（不随仓库分发） | 回刷/构建底包，需自行从飞傲官方下载 | `643663eae29e6d8a648d7fc90b42852cdee954ea7fe450d94e5d3da8358d041d` | — |
+| `firmware/Q11_V0.14_LO_RED.bin` | **V0.14 版本号测试版**：固定红色 53% + 版本号 0.14 | `3298f59f0df3943fc5d6b98e321cca53e758228cf176f303f0984637e484ac53` | `0x001A688E` / `0x75DB` |
+| `firmware/Q11_V0.14_STOCK_TEST.bin` | **V0.14 对照版**：仅官方原版 + 版本号 0.14（7 字节差异） | `c41fa3619f7e4bd4e8656b977cae7dc10d74a74cdea1326c5125c9ec5e3145c7` | `0x001A531E` / `0x1383` |
+| 官方 V0.13 原版（不随仓库源码分发） | 回刷/构建底包，需自行从飞傲官方下载 | `643663eae29e6d8a648d7fc90b42852cdee954ea7fe450d94e5d3da8358d041d` | — |
+
+## V0.14 版本号测试镜像（2026-12-19 追加）
+
+有用户反馈在某些电脑上官方升级工具**点 `Write EEPROM` 后立刻卡死、进度条不动、设备从未进入烧录模式**（Head-Fi 帖中也有相同案例，飞傲当时提供了备用烧录工具）。为排除“固件版本号与设备相同被拒”的可能，本仓库追加了两版 0.14 测试镜像：
+
+- 把 HS/FS 设备描述符的 `bcdDevice` 从 `0x0013` 改为 `0x0014`，并同步修改 `SAFwLTag` 里两个版本字段（文件 `0x2017`、`0x201F`、`0x204F`、`0x2243`）。
+- `Q11_V0.14_LO_RED.bin` = 固定红灯补丁 + 0.14（相对原版 68 字节差异）；`Q11_V0.14_STOCK_TEST.bin` = 官方原版仅改 0.14（7 字节差异，用于对照）。
+- 两版都按官方算法重新计算了尾记录 `sum32` / `CRC-16/XMODEM`，`verify` 通过。
+- **注意**：逆向官方工具时没有发现版本比较逻辑；该测试只是排除变量，不能保证解决卡死。刷 0.14 后设备 `bcdDevice` 显示为 `0x0014`，刷回官方 0.13 即恢复。
+
+## 刷机方法（官方升级工具）
+
+> 若遇到“点 `Write EEPROM` 就卡死、进度条不动、设备不变紫”：先关掉工具，按飞傲官方给出的替代顺序重试——**先拔掉 Q11 → 打开工具并选好固件 → 插上 Q11 并开机 → 等 Windows 识别 → 点 `Write EEPROM`**。
+> 若仍立刻卡死（没有任何提示框），说明是该电脑/工具与 Q11 的握手问题，不是固件内容问题：换一台 Windows 电脑，或向飞傲索取备用烧录工具（Head-Fi 帖附件 `Q11 burning.zip`，需手动填 VID `2972` / PID `0060`）。
+> 本仓库 GitHub Releases 页面同时附了**未修改的官方升级工具包**（来源见 Release 说明，版权归飞傲所有），仅供拥有者在自有设备上刷机使用，若权利人要求即删除。
+
+1. 从飞傲官方下载 Q11 V0.13 固件升级包（`Q11固件升级工具`，内部标题 `SA9312L Write EEPROM (MP) Utility v1.3.0`）。
+2. 先用工具备份原机固件，保留原版 `FiiOQ11_FiiO_V0.13.bin`。
+3. Q11 开机通过 USB 接电脑，运行升级工具（建议以管理员身份运行）。
+4. 选择 `Q11_V0.13_LO_RED.bin`（或 `Q11_V0.14_LO_RED.bin`；工具不应弹出 `Error! Invalid File.` / `Error! File's IC is different from the Tool.`）。
+5. 点击 `Write EEPROM`；提示时**拔下并重新插上 Q11 的 USB**，等 Windows 重新识别且灯变紫，再点确定（设备会进入烧录模式）。
+6. 等待进度条走完，出现 `Write to EEPROM OK!` 后拔下 USB 再重新插上，补丁生效。
+7. 检查：氛围灯恒红、设备枚举正常（VID `0x2972` / PID `0x0060`，高速 UAC2）。
 
 ## 刷机方法（官方升级工具）
 
@@ -67,10 +92,13 @@
 # 1) 准备官方原版（不随仓库分发）
 export Q11_ORIG=/path/to/FiiOQ11_FiiO_V0.13.bin   # SHA-256 须为 643663ea...d041d
 
-# 2) 重建两版固件到 firmware/，脚本会强校验底包 SHA-256 及尾记录
+# 2) 重建 V0.13 两版固件到 firmware/（强校验底包 SHA-256 及尾记录）
 python tools/build_final_patch.py
 
-# 3) 验证：官方校验复刻 + 8 种灯光分支与开机 stub 的仿真
+# 3) 生成 V0.14 版本号测试镜像（红灯版 + 对照版）
+python tools/build_v14.py
+
+# 4) 验证：官方校验复刻 + 8 种灯光分支与开机 stub 的仿真
 python tools/test_final_patch.py
 ```
 
@@ -81,6 +109,8 @@ README.md / RISK.md / LICENSE
 firmware/
   Q11_V0.13_LO_RED.bin          固定红色 53%
   Q11_V0.13_LO_RED_MAX.bin      固定红色 100%
+  Q11_V0.14_LO_RED.bin          固定红色 53% + bcdDevice 0.14（测试）
+  Q11_V0.14_STOCK_TEST.bin      官方原版 + bcdDevice 0.14（对照测试）
 docs/
   analysis_report.md            完整固件分析报告（含最终结论、刷机与物理 LO 方案）
   led_report.md                 氛围灯 D0C9-CB 逆向与四态/颜色映射
@@ -88,7 +118,8 @@ docs/
   update_verify_report.md       官方校验算法、SAVfyTag、补丁区与钩子模板
   hardware_research.md          硬件事实调研（SA9312、模拟电位器、RGB 灯）
 tools/
-  build_final_patch.py          从官方底包生成两版签名改版镜像
+  build_final_patch.py          从官方底包生成 V0.13 两版签名改版镜像
+  build_v14.py                  生成 V0.14 版本号测试镜像（红灯版 + 对照版）
   test_final_patch.py           校验与桩代码仿真测试
   q11_patchkit.py               校验/重算尾记录/8051 LJMP 钩子工具
   dis51.py                      MCS-51 反汇编器
